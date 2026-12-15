@@ -1,0 +1,24 @@
+.confused-btn.ant-btn {
+  height: 72px;
+  font-size: 18px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+
+.question__text.ant-typography {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.question--answered .question__text.ant-typography {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.vote-btn.ant-btn {
+  flex-shrink: 0;
+  min-width: 64px;
+}
+
+.ask-input {
+  margin-bottom: 18px;
+}
