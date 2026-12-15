@@ -1,0 +1,60 @@
+[project]
+name = "otklik"
+version = "0.1.0"
+description = "Отклик — обратная связь на лекции по QR-коду"
+readme = "README.md"
+authors = [
+    { name = "shadowboyyy", email = "artemzaxarov09@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.165.0",
+    "httpx>=0.29.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "websockets>=17.4",
+]
+
+[project.scripts]
+otklik = "otklik:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "ty>=0.0.112",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["CPY001", "PLR0917", "PLR0911", "D", "COM812", "ISC001", "RUF001", "RUF002", "RUF003", "FBT", "TRY003", "EM101", "EM102", "PLR0913", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["TC001", "TC002", "TC003", "PLC0415", "S101", "PLR2004", "ANN", "INP001", "SLF001", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--cov=otklik", "--cov-report=term-missing", "--cov-fail-under=85"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.coverage.run]
+concurrency = ["greenlet", "thread"]
+omit = ["src/otklik/__init__.py", "src/otklik/simulate.py"]
