@@ -1,0 +1,66 @@
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 560px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.tile {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  height: 128px;
+  padding: 44px 16px 16px;
+  border: 0;
+  border-radius: 16px;
+  color: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
+    filter 0.2s;
+}
+
+.tile:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+.tile:active {
+  transform: scale(0.98);
+}
+
+.tile:focus-visible {
+  outline: 2px solid #3c89e8;
+  outline-offset: 2px;
+}
+
+.tile__ghost {
+  position: absolute;
+  left: -14px;
+  bottom: -40px;
+  opacity: 0.18;
+  color: #fff;
+}
+
+.tile__icon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  opacity: 0.95;
+}
+
+.tile__title {
+  position: relative;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
