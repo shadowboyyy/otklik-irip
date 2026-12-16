@@ -45,8 +45,7 @@ async def seed_sample_users(session: AsyncSession) -> None:
 async def _update_sample_labels(session: AsyncSession) -> None:
     teachers = dict(SAMPLE_TEACHERS)
     student_numbers = {
-        f"student{number:02d}": number
-        for number in range(1, len(SAMPLE_GROUPS) * SAMPLE_STUDENTS_PER_GROUP + 1)
+        f"student{number:02d}": number for number in range(1, len(SAMPLE_GROUPS) * SAMPLE_STUDENTS_PER_GROUP + 1)
     }
     users = await session.scalars(select(User).where(User.login.in_([*teachers, *student_numbers])))
     updated_groups: set[str] = set()
