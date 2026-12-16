@@ -1,0 +1,38 @@
+# Полный запуск одной командой: docker compose up --build
+# Затем откройте http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: otklik
+      POSTGRES_USER: otklik
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U otklik"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      OTKLIK_DATABASE_URL: postgresql+asyncpg://otklik:${POSTGRES_PASSWORD}@db:5432/otklik
+      OTKLIK_SECRET_KEY: ${OTKLIK_SECRET_KEY:?задайте OTKLIK_SECRET_KEY в .env}
+      OTKLIK_PUBLIC_BASE_URL: ${OTKLIK_PUBLIC_BASE_URL:-http://localhost:8080}
+      OTKLIK_CORS_ORIGINS: ${OTKLIK_CORS_ORIGINS:-["http://localhost:8080"]}
+      OTKLIK_PRESENTATION_LOGIN: ${OTKLIK_PRESENTATION_LOGIN:-${OTKLIK_DEMO_LOGIN:-false}}
+      OTKLIK_SEED_SAMPLE_DATA: ${OTKLIK_SEED_SAMPLE_DATA:-${OTKLIK_SEED_DEMO_DATA:-false}}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
