@@ -31,13 +31,19 @@ async def test_seed_updates_existing_sample_profiles_and_lecture_groups(settings
         async with db.sessions() as session:
             teacher = User(login="teacher1", full_name="Преподаватель Демо 1", role=Role.TEACHER)
             student = User(
-                login="student01", full_name="Тестовый Студент 01", role=Role.STUDENT, group_name=legacy_group,
+                login="student01",
+                full_name="Тестовый Студент 01",
+                role=Role.STUDENT,
+                group_name=legacy_group,
             )
             session.add_all([teacher, student])
             await session.flush()
             lecture = Lecture(
-                code="ABCD12", title="Резонанс", discipline="Теория цепей",
-                groups=f"{legacy_group},ИРИП-01-26", teacher_id=teacher.id,
+                code="ABCD12",
+                title="Резонанс",
+                discipline="Теория цепей",
+                groups=f"{legacy_group},ИРИП-01-26",
+                teacher_id=teacher.id,
             )
             session.add(lecture)
             await session.commit()
@@ -422,7 +428,10 @@ def test_presentation_login_is_off_by_default(monkeypatch) -> None:
     from otklik.config import Settings
 
     for key in (
-        "OTKLIK_PRESENTATION_LOGIN", "OTKLIK_SEED_SAMPLE_DATA", "OTKLIK_DEMO_LOGIN", "OTKLIK_SEED_DEMO_DATA",
+        "OTKLIK_PRESENTATION_LOGIN",
+        "OTKLIK_SEED_SAMPLE_DATA",
+        "OTKLIK_DEMO_LOGIN",
+        "OTKLIK_SEED_DEMO_DATA",
     ):
         monkeypatch.delenv(key, raising=False)
     settings = Settings(_env_file=None)  # type: ignore[call-arg]

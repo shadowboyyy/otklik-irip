@@ -37,7 +37,9 @@ async def presentation_users(session: SessionDep, settings: SettingsDep) -> list
 @auth.post("/demo-login", include_in_schema=False)
 @auth.post("/presentation-login")
 async def presentation_login(
-    data: schemas.PresentationLoginIn, session: SessionDep, settings: SettingsDep,
+    data: schemas.PresentationLoginIn,
+    session: SessionDep,
+    settings: SettingsDep,
 ) -> schemas.TokenOut:
     """Вход по профилю стенда."""
     if not settings.presentation_login:
