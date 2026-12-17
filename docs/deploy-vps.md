@@ -6,14 +6,22 @@ Caddy обслуживает HTTPS с сертификатом Let’s Encrypt �
 
 ## Как сверить запущенную версию
 
-Исходный снимок действующей сборки сверили с коммитом [`231cf15a4e8c57cc954c421483a64281aaff8492`](https://github.com/shadowboyyy/otklik-irip/commit/231cf15a4e8c57cc954c421483a64281aaff8492) ветки `feature/lecture-followup`. Все 87 файлов снимка совпали побайтно. Образ собрали до оформления коммитов, поэтому у работающего контейнера сохранилась исходная метка `2a3a9a4-local-d4c5e347b2`.
+[Версия запущенного образа](https://otclik-irip.rest/version.json) содержит полный SHA Git. Файл формируется внутри образа при сборке. Откройте этот коммит в репозитории и убедитесь, что SHA совпадает с версией, заявленной для защиты.
 
-На VPS капитан может показать метку командой:
+На VPS ту же версию можно проверить по метке запущенного Docker-образа:
 
 ```bash
-docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' otklik
+docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' otklik
 ```
 
-Контрольная сумма SHA-256 исходного архива `source.tgz` — `d4c5e347b2b3b5e3901d8041e39e53f30492bbe4e199bd8203400f7120f7539f`. Для проверки можно сравнить содержимое архива с файлами коммита. Если требуется повторная сборка при комиссии, используйте корневой `Dockerfile` из подтверждённого коммита.
+Чтобы повторить сборку, укажите полный SHA проверенного коммита с GitHub и передайте Docker архив этого коммита. Затем проверьте `/version.json` на развёрнутом стенде.
+
+```bash
+git fetch origin
+revision=$(git rev-parse origin/feature/lecture-followup)
+git archive "$revision" | docker build --build-arg "GIT_COMMIT=$revision" --tag "otklik:$revision" -
+```
+
+Для защиты используйте SHA из согласованной заявки. При обновлении ветки допускается собрать конкретный коммит, указав его вместо `origin/feature/lecture-followup`.
 
 Render использовали для прежней выкладки. Сценарий защиты проверен по текущему адресу VPS.
