@@ -1,4 +1,4 @@
-# Всё в одном контейнере: собранный интерфейс + API + WebSocket. Используется Amvera.
+# Всё в одном контейнере: собранный интерфейс + API + WebSocket.
 # Локально: docker build -t otklik . && docker run -p 8080:80 -e OTKLIK_SECRET_KEY=... otklik
 
 FROM node:24-alpine AS frontend
