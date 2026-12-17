@@ -43,6 +43,9 @@ export interface Topic {
 }
 
 export interface Question {
+  answer: string | null
+  faq_title: string | null
+  helpful_count: number
   id: number
   text: string
   votes: number
@@ -51,6 +54,7 @@ export interface Question {
 }
 
 export interface StudentQuestion extends Question {
+  helpful: boolean
   mine: boolean
   voted: boolean
 }
@@ -121,6 +125,7 @@ export interface LectureReport {
   peaks: { minute: number; at: string; count: number; topic: string | null }[]
   topics: { title: string; started_at: string; signals: number; students: number; questions: number }[]
   unanswered: Question[]
+  answered_by_end: number
   answered: Question[]
   hidden_count: number
   disclosures: number

@@ -21,6 +21,13 @@ FROM python:3.12-slim-bookworm
 WORKDIR /app
 COPY --from=backend /app /app
 COPY --from=frontend /frontend/dist /app/static
+
+ARG GIT_COMMIT
+LABEL org.opencontainers.image.revision="${GIT_COMMIT}"
+RUN if [ -n "$GIT_COMMIT" ]; then \
+      printf '%s' "$GIT_COMMIT" | grep -Eq '^[0-9a-f]{40}$' || exit 1; \
+      printf '{"commit":"%s"}\n' "$GIT_COMMIT" > /app/static/version.json; \
+    fi
 # База — в постоянном хранилище /data, оно переживает пересборки.
 # Папку /data подключает хостинг, поэтому процесс запускается от root:
 # права на неё заранее неизвестны.

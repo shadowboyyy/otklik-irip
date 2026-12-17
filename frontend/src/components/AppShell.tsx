@@ -1,7 +1,8 @@
 import { Card, Typography } from 'antd'
 import { Ellipsis, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { pulseNav } from './navs'
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import './AppShell.css'
 
 export interface Crumb {
@@ -27,12 +28,28 @@ interface Props {
 /** Каркас страницы как в «Пульсе»: хлебные крошки сверху, нижняя панель с круглой кнопкой. */
 export function AppShell({ crumbs, children, nav, wide, extra }: Props) {
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const params = new URLSearchParams(search)
+  const day = params.get('day'),
+    period = params.get('pair')
+  const embedded = pathname.startsWith('/pulse/discussion/') || pathname.startsWith('/student/lectures/')
+  const back =
+    day && period ? '/pulse/journal/' + encodeURIComponent(day) + '/' + encodeURIComponent(period) : '/pulse/journal'
+  if (embedded) {
+    nav = pulseNav
+    crumbs = [{ title: day && period ? 'К занятию' : 'Журнал', to: back }, { title: 'Отклик' }]
+  }
   return (
-    <div className={`shell ${nav ? 'shell--with-nav' : ''}`}>
+    <div className={`shell ${embedded ? 'pulse-embedded' : ''} ${nav ? 'shell--with-nav' : ''}`}>
       <header className="shell__top">
         <div className={`shell__top-inner ${wide ? 'shell__top-inner--wide' : ''}`}>
           <nav className="shell__crumbs" aria-label="Навигация">
-            <button type="button" className="shell__dots" onClick={() => navigate(-1)} aria-label="Назад">
+            <button
+              type="button"
+              className="shell__dots"
+              onClick={() => (embedded ? navigate(back) : navigate(-1))}
+              aria-label="Назад"
+            >
               <Ellipsis size={14} />
             </button>
             {crumbs.map((crumb, index) => (

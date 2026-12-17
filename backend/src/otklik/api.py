@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from otklik import schemas, services
 from otklik.deps import SessionDep, SettingsDep, get_hub
-from otklik.models import Question, User
+from otklik.models import Lecture, LectureStatus, Participant, Question, Role, User
 from otklik.realtime import Hub
 from otklik.security import CurrentStudent, CurrentTeacher, CurrentUser, issue_token
 
@@ -276,3 +276,45 @@ async def screen_state(code: str, session: SessionDep, settings: SettingsDep) ->
     """Экран для проектора."""
     lecture = await services.get_lecture_by_code(session, code)
     return await services.screen_snapshot(session, lecture, settings)
+
+
+@teacher.post("/questions/{question_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
+async def answer(
+    question_id: int, data: schemas.AnswerIn, user: CurrentTeacher, session: SessionDep, hub: HubDep
+) -> None:
+    await services.write_answer(session, user, question_id, data)
+    question = await session.get(Question, question_id)
+    if question:
+        hub.touch(question.lecture_id)
+
+
+@student.post("/questions/{question_id}/helpful")
+async def helpful(
+    question_id: int, data: schemas.HelpfulIn, user: CurrentStudent, session: SessionDep, hub: HubDep
+) -> int:
+    count = await services.set_helpful(session, user, question_id, data.helpful)
+    question = await session.get(Question, question_id)
+    if question:
+        hub.touch(question.lecture_id)
+    return count
+
+
+@student.get("/lectures/history")
+async def history(user: CurrentStudent, session: SessionDep) -> list[schemas.LecturePublic]:
+    rows = await session.scalars(
+        select(Lecture)
+        .join(Participant, Participant.lecture_id == Lecture.id)
+        .where(Participant.user_id == user.id, Lecture.status == LectureStatus.FINISHED)
+        .order_by(Lecture.ended_at.desc())
+    )
+    return [services.lecture_public(row) for row in rows]
+
+
+@student.get("/lectures/{lecture_id}/faq")
+async def faq(lecture_id: int, user: CurrentUser, session: SessionDep) -> list[schemas.FaqItem]:
+    if user.role == Role.TEACHER:
+        lecture = await services.own_lecture(session, user, lecture_id)
+    else:
+        await services.ensure_participant(session, lecture_id, user.id)
+        lecture = await services.get_lecture(session, lecture_id)
+    return await services.course_faq(session, lecture)

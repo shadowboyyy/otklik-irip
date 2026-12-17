@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from otklik import api, ws
+from otklik import api, pulse, ws
 from otklik.config import Settings, get_settings
 from otklik.db import Database
 from otklik.realtime import Hub
@@ -88,6 +88,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health", tags=["Служебное"])
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    if settings.presentation_login and settings.seed_sample_data:
+        app.include_router(pulse.router)
 
     for router in (api.auth, api.teacher, api.student, api.screen, ws.router):
         app.include_router(router)

@@ -5,8 +5,3 @@
 export function joinUrl(code: string): string {
   return `${window.location.origin}/l/${code}`
 }
-
-/** Страница ввода кода для подсказки на проекторе, без протокола. */
-export function joinPageHint(): string {
-  return `${window.location.host}/join`
-}

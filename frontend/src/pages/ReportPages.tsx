@@ -1,5 +1,6 @@
-import { Button, Card, Empty, Flex, Result, Select, Skeleton, Table, Tag, Typography } from 'antd'
-import { Printer, ThumbsUp } from 'lucide-react'
+import { AnswerEditor, CourseFaq, WrittenReply } from '../components/FollowUp'
+import { App, Button, Card, Empty, Flex, Result, Select, Skeleton, Table, Tag, Typography } from 'antd'
+import { Download, Printer, ThumbsUp } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
@@ -26,13 +27,21 @@ function StatCard({ label, value, hint }: { label: string; value: string | numbe
   )
 }
 
-function QuestionList({ items, empty }: { items: Question[]; empty: string }) {
+function QuestionList({ items, empty, saved }: { items: Question[]; empty: string; saved?: () => void }) {
   if (!items.length) return <Typography.Text type="secondary">{empty}</Typography.Text>
   return (
     <Flex vertical gap={8}>
       {items.map((q) => (
         <Flex key={q.id} gap={12} align="flex-start" justify="space-between" className="report-q">
-          <Typography.Text style={{ overflowWrap: 'anywhere' }}>{q.text}</Typography.Text>
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text style={{ overflowWrap: 'anywhere' }}>{q.text}</Typography.Text>
+            {q.answer && <WrittenReply text={q.answer} />}
+            <Flex gap={6} wrap style={{ marginTop: 8 }}>
+              {saved && <AnswerEditor question={q} saved={saved} />}
+              {q.faq_title && <Tag color="blue">В базе курса</Tag>}
+              {q.status === 'answered' && <Tag color="green">Полезно · {q.helpful_count}</Tag>}
+            </Flex>
+          </div>
           <Tag variant="filled" icon={<ThumbsUp size={12} style={{ marginInlineEnd: 4 }} />}>
             {q.votes}
           </Tag>
@@ -44,16 +53,25 @@ function QuestionList({ items, empty }: { items: Question[]; empty: string }) {
 
 /** Отчёт после лекции: где потеряли аудиторию и какие вопросы остались. */
 export function ReportPage() {
+  const [version, setVersion] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const { message } = App.useApp()
   const lectureId = Number(useParams().id)
   const [report, setReport] = useState<LectureReport | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let active = true
     api
       .get<LectureReport>(`/api/teacher/lectures/${lectureId}/report`)
-      .then(setReport)
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Не удалось загрузить отчёт'))
-  }, [lectureId])
+      .then((data) => {
+        if (active) setReport(data)
+      })
+      .catch((e: unknown) => active && setError(e instanceof ApiError ? e.message : 'Не удалось загрузить отчёт'))
+    return () => {
+      active = false
+    }
+  }, [lectureId, version])
 
   if (error) {
     return (
@@ -71,6 +89,22 @@ export function ReportPage() {
   }
 
   const { lecture } = report
+  const saved = lecture.status === 'finished' ? () => setVersion((v) => v + 1) : undefined
+  async function download() {
+    setExporting(true)
+    try {
+      const [pdf, latest] = await Promise.all([
+        import('../lib/reportPdf'),
+        api.get<LectureReport>(`/api/teacher/lectures/${lectureId}/report`),
+      ])
+      await pdf.downloadReport(latest)
+      setReport(latest)
+    } catch {
+      message.error('Не удалось создать PDF. Попробуйте ещё раз или воспользуйтесь печатью.')
+    } finally {
+      setExporting(false)
+    }
+  }
   const base = Math.max(report.peak_online, report.participants, 1)
 
   return (
@@ -80,11 +114,14 @@ export function ReportPage() {
       nav={teacherNav}
       extra={
         <Button icon={<Printer size={16} />} onClick={() => window.print()} className="no-print">
-          Печать / PDF
+          Печать
         </Button>
       }
     >
       <LectureInfo lecture={lecture} />
+      <Button className="no-print" type="primary" icon={<Download size={16} />} onClick={download} loading={exporting}>
+        Скачать отчёт в PDF
+      </Button>
       <div className="stats">
         <StatCard label="Длительность" value={`${report.duration_min} мин`} />
         <StatCard label="На связи (пик)" value={report.peak_online} hint="студентов одновременно" />
@@ -93,7 +130,12 @@ export function ReportPage() {
       </div>
 
       <Card title="Когда аудитория теряла нить">
-        <ConfusionChart timeline={report.timeline} startedAt={lecture.started_at} height={200} />
+        <ConfusionChart
+          timeline={report.timeline}
+          topics={report.topics.map((t, id) => ({ id, title: t.title, created_at: t.started_at }))}
+          startedAt={lecture.started_at}
+          height={200}
+        />
         {report.peaks.length > 0 && (
           <Flex vertical gap={6} style={{ marginTop: 12 }}>
             {report.peaks.map((p) => (
@@ -128,14 +170,21 @@ export function ReportPage() {
         </Card>
       )}
 
+      {lecture.status === 'finished' && (
+        <Typography.Text type="secondary">
+          К концу пары разобрано {report.answered_by_end} из {report.answered.length + report.unanswered.length}. После
+          пары получили ответ ещё {report.answered.length - report.answered_by_end}.
+        </Typography.Text>
+      )}
       <div className="report-columns">
         <Card title={`Остались без ответа · ${report.unanswered.length}`}>
-          <QuestionList items={report.unanswered} empty="Все вопросы разобраны" />
+          <QuestionList saved={saved} items={report.unanswered} empty="Все вопросы разобраны" />
         </Card>
         <Card title={`Отвечено · ${report.answered.length}`}>
-          <QuestionList items={report.answered} empty="Отвеченных вопросов нет" />
+          <QuestionList saved={saved} items={report.answered} empty="Отвеченных вопросов нет" />
         </Card>
       </div>
+      <CourseFaq key={lectureId + ':' + version} lectureId={lectureId} />
       {report.hidden_count > 0 && (
         <Typography.Text type="secondary">
           Скрыто как оскорбление: {report.hidden_count}. Раскрытий автора в журнале: {report.disclosures}

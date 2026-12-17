@@ -5,16 +5,16 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import type { Role } from './api/types'
 import { useAuth } from './auth/context'
 import { AppShell, PageTitle } from './components/AppShell'
-import { studentNav, teacherNav } from './components/navs'
-import { EnterCodePage, HelpPage, JoinPage, StudentCurrent, StudentHome } from './pages/StudentPages'
+import { teacherNav } from './components/navs'
+import { JoinPage } from './pages/StudentPages'
 
 // Тяжёлые страницы грузятся по требованию: студенту с телефона не нужен код панели преподавателя.
+const Pulse = lazy(() => import('./pulse/Pulse'))
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const StudentLecturePage = lazy(() =>
   import('./pages/StudentLecturePage').then((m) => ({ default: m.StudentLecturePage })),
 )
 const TeacherHome = lazy(() => import('./pages/TeacherHome').then((m) => ({ default: m.TeacherHome })))
-const NewLecturePage = lazy(() => import('./pages/TeacherHome').then((m) => ({ default: m.NewLecturePage })))
 const TeacherLecturePage = lazy(() =>
   import('./pages/TeacherLecturePage').then((m) => ({ default: m.TeacherLecturePage })),
 )
@@ -47,15 +47,16 @@ function Home() {
   if (!ready) return <Loading />
   if (!user) return <Navigate to="/login" replace />
   if (user.role === 'teacher') return <Navigate to="/teacher" replace />
-  return <StudentHome />
+  return <Navigate to="/pulse/journal" replace />
 }
 
 function ProfilePage() {
   const { user, ready, logout } = useAuth()
   if (!ready) return <Loading />
   if (!user) return <Navigate to="/login" replace />
+  if (user.role === 'student') return <Navigate to="/pulse/profile" replace />
   return (
-    <AppShell crumbs={[{ title: 'Профиль' }]} nav={user.role === 'teacher' ? teacherNav : studentNav}>
+    <AppShell crumbs={[{ title: 'Профиль' }]} nav={teacherNav}>
       <PageTitle>Профиль</PageTitle>
       <Card>
         <Flex vertical gap={8}>
@@ -63,7 +64,7 @@ function ProfilePage() {
             {user.full_name}
           </Typography.Text>
           <Flex gap={6}>
-            <Tag variant="filled">{user.role === 'teacher' ? 'Преподаватель' : 'Студент'}</Tag>
+            <Tag variant="filled">Преподаватель</Tag>
             {user.group_name && <Tag variant="filled">{user.group_name}</Tag>}
           </Flex>
         </Flex>
@@ -80,28 +81,51 @@ export default function App() {
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/pulse" element={<Navigate to="/pulse/journal" replace />} />
+        <Route path="/pulse/journal/:day?/:period?" element={<Pulse />} />
+        <Route path="/pulse/code" element={<Navigate to="/pulse/journal" replace />} />
+        {['services', 'courses', 'profile', 'map', 'inbox'].map((page) => (
+          <Route key={page} path={'/pulse/' + page} element={<Pulse />} />
+        ))}
+        <Route
+          path="/pulse/discussion/:id"
+          element={
+            <RequireRole role="student">
+              <StudentLecturePage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/pulse/teacher/:id"
+          element={
+            <RequireRole role="teacher">
+              <TeacherLecturePage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/pulse/teacher/:id/report"
+          element={
+            <RequireRole role="teacher">
+              <ReportPage />
+            </RequireRole>
+          }
+        />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/help" element={<HelpPage />} />
-        <Route path="/l/:code" element={<JoinPage />} />
+        <Route path="/help" element={<Navigate to="/pulse/services" replace />} />
+        <Route
+          path="/l/:code"
+          element={
+            <RequireRole role="student">
+              <JoinPage />
+            </RequireRole>
+          }
+        />
         <Route path="/screen/:code" element={<ScreenPage />} />
 
-        <Route
-          path="/join"
-          element={
-            <RequireRole role="student">
-              <EnterCodePage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/student"
-          element={
-            <RequireRole role="student">
-              <StudentCurrent />
-            </RequireRole>
-          }
-        />
+        <Route path="/join" element={<Navigate to="/pulse/journal" replace />} />
+        <Route path="/student" element={<Navigate to="/pulse/journal" replace />} />
         <Route
           path="/student/lectures/:id"
           element={
@@ -119,14 +143,7 @@ export default function App() {
             </RequireRole>
           }
         />
-        <Route
-          path="/teacher/new"
-          element={
-            <RequireRole role="teacher">
-              <NewLecturePage />
-            </RequireRole>
-          }
-        />
+        <Route path="/teacher/new" element={<Navigate to="/teacher" replace />} />
         <Route
           path="/teacher/courses"
           element={

@@ -6,7 +6,7 @@ import { useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { ScreenSnapshot } from '../api/types'
 import { useLectureSocket } from '../api/useLectureSocket'
-import { joinPageHint, joinUrl } from '../lib/urls'
+import { joinUrl } from '../lib/urls'
 import './ScreenPage.css'
 
 /**
@@ -45,8 +45,9 @@ export function ScreenPage() {
   }
 
   const { lecture } = snap
+  const discipline = lecture.discipline.trim()
+  const showDiscipline = discipline && discipline.localeCompare(lecture.title.trim(), 'ru', { sensitivity: 'accent' }) !== 0
   const showTop = lecture.show_top_on_screen && snap.top.length > 0
-  const joinPage = joinPageHint()
 
   if (lecture.status !== 'live') {
     return (
@@ -59,11 +60,11 @@ export function ScreenPage() {
 
   return (
     <div className={`screen ${showTop ? 'screen--split' : ''}`}>
+      <header className="screen__heading">
+        {showDiscipline && <div className="screen__discipline">{discipline}</div>}
+        <h1 className="screen__title">{lecture.title}</h1>
+      </header>
       <section className="screen__join">
-        <Typography.Text className="screen__discipline">{lecture.discipline}</Typography.Text>
-        <Typography.Title level={1} className="screen__title">
-          {lecture.title}
-        </Typography.Title>
         <div className="screen__qr">
           <QRCodeSVG
             value={joinUrl(lecture.code)}
@@ -73,11 +74,6 @@ export function ScreenPage() {
             style={{ width: '100%', height: '100%' }}
           />
         </div>
-        <div className="screen__hint">
-          Наведите камеру телефона. Или откройте <b>{joinPage}</b> и введите код
-        </div>
-        <div className="screen__code">{lecture.code}</div>
-        <div className="screen__legend">«Мне непонятно» и вопросы — анонимно</div>
       </section>
       {showTop && (
         <section className="screen__top">

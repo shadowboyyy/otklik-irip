@@ -1,5 +1,5 @@
-import { App, Button, Card, Flex, Segmented, Spin, Typography } from 'antd'
-import { GraduationCap, LogIn, Presentation } from 'lucide-react'
+import { App, Card, Flex, Segmented, Spin, Typography } from 'antd'
+import { Activity, GraduationCap, LogIn, Presentation } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
@@ -13,6 +13,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { message } = App.useApp()
+  const viaQr = params.get('next')?.startsWith('/l/')
   const [users, setUsers] = useState<User[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [role, setRole] = useState<Role>(params.get('role') === 'teacher' ? 'teacher' : 'student')
@@ -25,17 +26,27 @@ export function LoginPage() {
       .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Не удалось загрузить аккаунты'))
   }, [])
 
-  const list = useMemo(() => (users ?? []).filter((u) => u.role === role), [users, role])
+  const list = useMemo(() => (users ?? []).filter((u) => u.role === (viaQr ? 'student' : role)), [users, role, viaQr])
 
   const enter = async (user: User) => {
     setBusy(user.id)
     try {
       const me = await login(user.id)
-      const next = params.get('next')
-      navigate(
-        next && next.startsWith('/') && !next.startsWith('//') ? next : me.role === 'teacher' ? '/teacher' : '/',
-        { replace: true },
-      )
+      const requested = params.get('next')
+      if (me.role === 'teacher') {
+        navigate(
+          requested?.startsWith('/teacher/') || requested?.startsWith('/pulse/teacher/') ? requested : '/teacher',
+          { replace: true },
+        )
+        return
+      }
+      const next =
+        requested?.startsWith('/l/') ||
+        requested?.startsWith('/student/lectures/') ||
+        (requested?.startsWith('/pulse/') && !requested.startsWith('/pulse/teacher/'))
+          ? requested
+          : '/pulse/journal'
+      navigate(next, { replace: true })
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : 'Не удалось войти')
     } finally {
@@ -47,38 +58,43 @@ export function LoginPage() {
     <div className="login">
       <Flex vertical align="center" gap={20} className="login__box">
         <Flex vertical align="center" gap={6}>
+          <span className="login__mark">
+            <Activity size={28} />
+          </span>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            Вход в «Отклик»
+            Отклик в «Пульсе»
           </Typography.Title>
           <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
-            Выберите роль и профиль для работы с лекциями.
+            {viaQr ? 'Выберите профиль студента, чтобы открыть лекцию.' : 'Выберите роль и профиль.'}
           </Typography.Text>
         </Flex>
 
-        <Segmented<Role>
-          block
-          value={role}
-          onChange={setRole}
-          style={{ width: '100%' }}
-          options={[
-            {
-              value: 'student',
-              label: (
-                <Flex gap={8} align="center" justify="center">
-                  <GraduationCap size={16} /> Студент
-                </Flex>
-              ),
-            },
-            {
-              value: 'teacher',
-              label: (
-                <Flex gap={8} align="center" justify="center">
-                  <Presentation size={16} /> Преподаватель
-                </Flex>
-              ),
-            },
-          ]}
-        />
+        {!viaQr && (
+          <Segmented<Role>
+            block
+            value={role}
+            onChange={setRole}
+            style={{ width: '100%' }}
+            options={[
+              {
+                value: 'student',
+                label: (
+                  <Flex gap={8} align="center" justify="center">
+                    <GraduationCap size={16} /> Студент
+                  </Flex>
+                ),
+              },
+              {
+                value: 'teacher',
+                label: (
+                  <Flex gap={8} align="center" justify="center">
+                    <Presentation size={16} /> Преподаватель
+                  </Flex>
+                ),
+              },
+            ]}
+          />
+        )}
 
         <Card className="login__list" styles={{ body: { padding: 8 } }}>
           {error && <Typography.Text type="danger">{error}</Typography.Text>}
@@ -103,9 +119,9 @@ export function LoginPage() {
             </button>
           ))}
         </Card>
-        <Button type="link" href="/api/docs" target="_blank">
-          Документация API
-        </Button>
+        <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
+          Прототип интеграции с «Пульсом» · вымышленные профили и расписание
+        </Typography.Text>
       </Flex>
     </div>
   )
