@@ -1,7 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { createPortal } from 'react-dom'
 import type { LecturePublic, Question } from '../api/types'
-import { joinPageHint, joinUrl } from '../lib/urls'
+import { joinUrl } from '../lib/urls'
 
 interface Props {
   win: Window
@@ -9,7 +9,7 @@ interface Props {
   top: Question[]
 }
 
-/** Компактный экран проектора: QR, код и — если включено — топ-3 вопросов. */
+/** Компактный экран проектора: QR и — если включено — топ-3 вопросов. */
 export function FloatingScreen({ win, lecture, top }: Props) {
   const showTop = lecture.show_top_on_screen && top.length > 0
   return createPortal(
@@ -17,8 +17,6 @@ export function FloatingScreen({ win, lecture, top }: Props) {
       <div style={styles.qr}>
         <QRCodeSVG value={joinUrl(lecture.code)} size={132} level="M" marginSize={1} />
       </div>
-      <div style={styles.code}>{lecture.code}</div>
-      <div style={styles.hint}>{joinPageHint()}</div>
       {showTop && (
         <div style={styles.list}>
           {top.map((q, i) => (
@@ -49,8 +47,6 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 6,
   },
   qr: { background: '#fff', padding: 6, borderRadius: 10, lineHeight: 0 },
-  code: { fontSize: 28, fontWeight: 600, letterSpacing: 4, fontVariantNumeric: 'tabular-nums' },
-  hint: { fontSize: 11, color: 'rgba(255,255,255,0.45)' },
   list: { width: '100%', display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 },
   q: {
     display: 'flex',

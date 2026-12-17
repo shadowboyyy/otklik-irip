@@ -37,13 +37,6 @@
   line-height: 0;
 }
 
-.join-code {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
 .top-q {
   display: flex;
   flex-wrap: wrap;
@@ -83,4 +76,3 @@
 .top-q__actions > * {
   flex: 1;
 }
-

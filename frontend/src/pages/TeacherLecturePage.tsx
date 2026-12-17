@@ -38,6 +38,7 @@ const TOP_REFRESH_MS = 15_000
 export function TeacherLecturePage() {
   const lectureId = Number(useParams().id)
   const navigate = useNavigate()
+  const reportUrl = '/teacher/lectures/' + lectureId + '/report'
   const { message } = App.useApp()
   const [snap, setSnap] = useState<TeacherSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -174,7 +175,7 @@ export function TeacherLecturePage() {
   const finish = async () => {
     try {
       await api.post(`/api/teacher/lectures/${lectureId}/finish`)
-      navigate(`/teacher/lectures/${lectureId}/report`)
+      navigate(reportUrl)
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : 'Не получилось')
     }
@@ -211,7 +212,7 @@ export function TeacherLecturePage() {
           showIcon
           title="Лекция завершена"
           action={
-            <Link to={`/teacher/lectures/${lectureId}/report`}>
+            <Link to={reportUrl}>
               <Button size="small">Открыть отчёт</Button>
             </Link>
           }
@@ -353,8 +354,6 @@ export function TeacherLecturePage() {
                   fgColor="#141414"
                 />
               </div>
-              <Typography.Text type="secondary">Код лекции</Typography.Text>
-              <span className="join-code">{lecture.code}</span>
               <Flex gap={8} wrap justify="center">
                 <Button
                   type="primary"
@@ -434,7 +433,7 @@ export function TeacherLecturePage() {
               <Button block>Завершить лекцию</Button>
             </Popconfirm>
           ) : (
-            <Link to={`/teacher/lectures/${lectureId}/report`}>
+            <Link to={reportUrl}>
               <Button block type="primary">
                 Отчёт по лекции
               </Button>
