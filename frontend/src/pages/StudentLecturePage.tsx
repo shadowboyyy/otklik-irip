@@ -1,7 +1,8 @@
+import { CourseFaq, HelpfulButton, WrittenReply } from '../components/FollowUp'
 import { Alert, App, Button, Card, Empty, Flex, Input, Progress, Result, Segmented, Spin, Tag, Typography } from 'antd'
 import { CircleHelp, Send, ShieldAlert, ThumbsUp } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { StudentPush, StudentQuestion, StudentState, VoteOut } from '../api/types'
 import { useLectureSocket } from '../api/useLectureSocket'
@@ -12,7 +13,7 @@ import { countLabel, formatTime } from '../lib/format'
 import { useCountdown } from '../lib/useCountdown'
 import './StudentLecturePage.css'
 
-type Sort = 'top' | 'new'
+type Sort = 'top' | 'new' | 'answered'
 const MAX_LEN = 200
 
 export function StudentLecturePage() {
@@ -23,6 +24,8 @@ export function StudentLecturePage() {
   const [notJoined, setNotJoined] = useState(false)
   const [mine, setMine] = useState<Set<number>>(new Set())
   const [voted, setVoted] = useState<Set<number>>(new Set())
+  const [params, setParams] = useSearchParams()
+  const onlyMine = params.get('mine') === '1'
   const [sort, setSort] = useState<Sort>('top')
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -47,27 +50,36 @@ export function StudentLecturePage() {
   }, [lectureId, startSignal, startQuestion])
 
   const onPush = useCallback((data: StudentPush) => {
-    setState((prev) =>
-      prev
-        ? {
-            ...prev,
-            lecture: data.lecture,
-            questions: data.questions.map((q) => ({ ...q, mine: false, voted: false })),
-          }
-        : prev,
-    )
+    setState((prev) => {
+      if (!prev || prev.lecture.id !== data.lecture.id) return prev
+      const helpful = new Set(prev.questions.filter((q) => q.helpful).map((q) => q.id))
+      return {
+        ...prev,
+        lecture: data.lecture,
+        questions: data.questions.map((q) => ({
+          ...q,
+          mine: false,
+          voted: false,
+          helpful: helpful.has(q.id),
+        })),
+      }
+    })
   }, [])
   const socket = useLectureSocket<StudentPush>({
     lectureId: state ? lectureId : null,
     channel: 'student',
     onData: onPush,
+    poll: () => api.get<StudentState>(`/api/lectures/${lectureId}/state`),
   })
 
   const questions: StudentQuestion[] = useMemo(() => {
-    const list = (state?.questions ?? []).map((q) => ({ ...q, mine: mine.has(q.id), voted: voted.has(q.id) }))
+    const list = (state?.questions ?? [])
+      .filter((q) => !onlyMine || mine.has(q.id))
+      .map((q) => ({ ...q, mine: mine.has(q.id), voted: voted.has(q.id) }))
+    if (sort === 'answered') return list.filter((q) => q.status === 'answered')
     if (sort === 'new') return [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))
     return list
-  }, [state, mine, voted, sort])
+  }, [state, mine, voted, sort, onlyMine])
 
   if (notJoined) return <Navigate to="/join" replace />
   if (error) {
@@ -151,7 +163,9 @@ export function StudentLecturePage() {
     <AppShell crumbs={[{ title: 'Лекции', to: '/' }, { title: lecture.discipline }]} nav={studentNav}>
       <LectureInfo lecture={lecture} />
 
-      {!live && <Alert type="info" showIcon title="Лекция завершена. Отметки и вопросы больше не принимаются." />}
+      {!live && (
+        <Alert type="info" showIcon title="Лекция завершена. Ответы преподавателя доступны здесь и в истории лекций." />
+      )}
       {socket === 'offline' && live && <Alert type="warning" showIcon title="Нет связи. Переподключаемся…" />}
 
       {live && (
@@ -218,6 +232,22 @@ export function StudentLecturePage() {
         </Card>
       )}
 
+      <CourseFaq
+        key={JSON.stringify([lectureId, ...questions.filter((q) => q.faq_title).map((q) => [q.faq_title, q.answer])])}
+        lectureId={lectureId}
+      />
+      {onlyMine && (
+        <Button
+          onClick={() =>
+            setParams((p) => {
+              p.delete('mine')
+              return p
+            })
+          }
+        >
+          Показать вопросы всего потока
+        </Button>
+      )}
       <PageTitle
         extra={
           <Segmented<Sort>
@@ -226,16 +256,26 @@ export function StudentLecturePage() {
             options={[
               { value: 'top', label: 'Популярные' },
               { value: 'new', label: 'Новые' },
+              { value: 'answered', label: 'Разобранные' },
             ]}
           />
         }
       >
-        Вопросы · {questions.length}
+        {onlyMine ? 'Мои вопросы' : 'Вопросы'} · {questions.length}
       </PageTitle>
 
       {questions.length === 0 ? (
         <Card>
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Вопросов пока нет. Будьте первым." />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              sort === 'answered'
+                ? 'Разобранных вопросов пока нет'
+                : live
+                  ? 'Вопросов пока нет. Будьте первым.'
+                  : 'На лекции не было вопросов'
+            }
+          />
         </Card>
       ) : (
         <Flex vertical gap={8}>
@@ -268,6 +308,25 @@ export function StudentLecturePage() {
                   {q.votes}
                 </Button>
               </Flex>
+              {q.answer && <WrittenReply text={q.answer} />}
+              {q.status === 'answered' && (
+                <HelpfulButton
+                  id={q.id}
+                  checked={q.helpful}
+                  count={q.helpful_count}
+                  onChange={(helpful, helpful_count) =>
+                    setState(
+                      (prev) =>
+                        prev && {
+                          ...prev,
+                          questions: prev.questions.map((item) =>
+                            item.id === q.id ? { ...item, helpful, helpful_count } : item,
+                          ),
+                        },
+                    )
+                  }
+                />
+              )}
             </Card>
           ))}
         </Flex>
