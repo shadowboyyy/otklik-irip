@@ -59,11 +59,9 @@ docker compose up --build
 
 ### Стенд защиты на VPS
 
-[Открыть «Отклик»](https://otclik-irip.rest/). Стенд размещён на VPS Time-Host в Москве. Caddy обслуживает HTTPS, приложение работает в Docker, данные вымышленных профилей сохраняются в SQLite. [Сведения о сборке и проверка версии](docs/deploy-vps.md).
+[Открыть «Отклик» на VPS](https://otclik-irip.rest/)
 
-Для сверки с заявкой откройте [исходники сборки, переданной жюри](https://github.com/shadowboyyy/otklik-irip/tree/d14101bad5cf6681820949af38c66fb919942c15) и [SHA запущенного образа](https://otclik-irip.rest/version.json).
-
-Render использовали для предыдущей выкладки. Инструкции по [Render](docs/deploy-render.md) и [Amvera](docs/deploy-amvera.md) сохранены для запуска на этих площадках.
+Для проверки версии сравните [хеш сборки на стенде](https://otclik-irip.rest/version.json) с хешем [коммита, переданного жюри](https://github.com/shadowboyyy/otklik-irip/commit/d14101bad5cf6681820949af38c66fb919942c15).
 
 ### Для разработки
 Нужны [uv](https://docs.astral.sh/uv/) и Node.js 24.
