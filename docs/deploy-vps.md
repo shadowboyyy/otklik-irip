@@ -14,14 +14,10 @@ Caddy обслуживает HTTPS с сертификатом Let’s Encrypt �
 docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' otklik
 ```
 
-Чтобы повторить сборку, укажите полный SHA проверенного коммита с GitHub и передайте Docker архив этого коммита. Затем проверьте `/version.json` на развёрнутом стенде.
+Чтобы повторить сборку, выполните команды из корня репозитория. Они используют коммит из заявки. Ветка `main` содержит более поздние изменения документации.
 
 ```bash
 git fetch origin
-revision=$(git rev-parse origin/main)
+revision=d14101bad5cf6681820949af38c66fb919942c15
 git archive "$revision" | docker build --build-arg "GIT_COMMIT=$revision" --tag "otklik:$revision" -
 ```
-
-Для защиты используйте SHA из согласованной заявки. При обновлении ветки допускается собрать конкретный коммит, указав его вместо `origin/main`.
-
-Render использовали для прежней выкладки. Сценарий защиты проверен по текущему адресу VPS.

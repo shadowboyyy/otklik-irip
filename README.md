@@ -52,7 +52,7 @@
 
 ### Docker (всё сразу, с PostgreSQL)
 ```bash
-cp .env.example .env   # задайте OTKLIK_SECRET_KEY и POSTGRES_PASSWORD
+cp -n .env.example .env   # задайте OTKLIK_SECRET_KEY и POSTGRES_PASSWORD
 docker compose up --build
 ```
 Откройте http://localhost:8080. Документация API: http://localhost:8080/api/docs.
@@ -64,35 +64,53 @@ docker compose up --build
 Для проверки версии сравните [хеш сборки на стенде](https://otclik-irip.rest/version.json) с хешем [коммита, переданного жюри](https://github.com/shadowboyyy/otklik-irip/commit/d14101bad5cf6681820949af38c66fb919942c15).
 
 ### Для разработки
-Нужны [uv](https://docs.astral.sh/uv/) и Node.js 24.
+Установите [uv](https://docs.astral.sh/uv/) и Node.js 24. Откройте два терминала в корне репозитория.
+
+В первом терминале подготовьте настройки API. Если файл `backend/.env` уже существует, сохраните его.
+
 ```bash
-cd backend && cp .env.example .env              # впишите OTKLIK_SECRET_KEY (32+ символа)
-uv sync && uv run otklik                          # API на http://127.0.0.1:8000
-cd frontend && npm install && npm run dev        # интерфейс на http://localhost:5173
+cd backend
+cp -n .env.example .env
 ```
+
+Впишите в `backend/.env` случайный ключ `OTKLIK_SECRET_KEY` длиной от 32 символов. Затем в том же терминале запустите API на http://127.0.0.1:8000.
+
+```bash
+uv sync --frozen && uv run otklik
+```
+
+Во втором терминале запустите интерфейс на http://localhost:5173.
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
 Чтобы открыть сервис с телефона в той же Wi-Fi сети, откройте проектор через доступный с телефона адрес, например `http://<IP-ноутбука>:5173` для Vite. QR использует адрес страницы проектора. Адреса `localhost` и `127.0.0.1` работают только на самом устройстве.
 
 ### Симулятор аудитории
-Запустите обсуждение, возьмите последние шесть символов адреса проектора и подключите 25 профилей студентов:
+Откройте обсуждение на локальном сервере. Замените `K7M2QX` на последние шесть символов адреса проектора. Команду запустите из корня репозитория в отдельном терминале. В примере симулятор подключает 25 профилей на 120 секунд. Для Docker Compose добавьте `--base http://localhost:8080`.
 ```bash
 cd backend && uv run python -m otklik.simulate --code K7M2QX --students 25 --seconds 120
 ```
 
 ## Проверки
+
+Выполните из корня репозитория. Каждая команда работает в своей подпапке и возвращает вас в корень.
+
 ```bash
-cd backend && uv run ruff check . && uv run ty check src/ && uv run pytest
-cd frontend && npm run lint && npm run build
+(cd backend && uv sync --frozen && uv run ruff check . && uv run ty check src/ && uv run pytest)
+(cd frontend && npm ci && npm run lint && npm run build)
 ```
-Тесты на PostgreSQL: `OTKLIK_TEST_DATABASE_URL=postgresql+asyncpg://user@host/db uv run pytest`.
+Для проверки с PostgreSQL выполните в папке `backend` команду `OTKLIK_TEST_DATABASE_URL=postgresql+asyncpg://user@host/db uv run pytest`, подставив адрес отдельной тестовой базы.
 В CI (GitHub Actions) прогоняются линтеры, типы, тесты на SQLite и PostgreSQL, аудит зависимостей и поиск секретов.
 
 ## Структура
 ```
 backend/    FastAPI, SQLAlchemy, WebSocket — API и живые обновления
 frontend/   React, TypeScript, Ant Design — интерфейс в стиле «Пульса»
-docs/       архитектура, дизайн, сценарий защиты, декларация команды
+docs/       архитектура, дизайн, развёртывание на VPS, декларация команды
 ```
-Подробнее: [docs/architecture.md](docs/architecture.md), [docs/defense-script.md](docs/defense-script.md),
+Подробнее: [docs/architecture.md](docs/architecture.md), [docs/deploy-vps.md](docs/deploy-vps.md),
 [docs/design/pulse-style.md](docs/design/pulse-style.md).
 
 ## Декларация
