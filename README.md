@@ -61,6 +61,8 @@ docker compose up --build
 
 [Открыть «Отклик»](https://otclik-irip.rest/). Стенд размещён на VPS Time-Host в Москве. Caddy обслуживает HTTPS, приложение работает в Docker, данные вымышленных профилей сохраняются в SQLite. [Сведения о сборке и проверка версии](docs/deploy-vps.md).
 
+Для сверки с заявкой откройте [исходники сборки, переданной жюри](https://github.com/shadowboyyy/otklik-irip/tree/d14101bad5cf6681820949af38c66fb919942c15) и [SHA запущенного образа](https://otclik-irip.rest/version.json).
+
 Render использовали для предыдущей выкладки. Инструкции по [Render](docs/deploy-render.md) и [Amvera](docs/deploy-amvera.md) сохранены для запуска на этих площадках.
 
 ### Для разработки
@@ -90,10 +92,14 @@ cd frontend && npm run lint && npm run build
 ```
 backend/    FastAPI, SQLAlchemy, WebSocket — API и живые обновления
 frontend/   React, TypeScript, Ant Design — интерфейс в стиле «Пульса»
-docs/       архитектура, дизайн, сценарий защиты, черновик декларации, исследование
+docs/       архитектура, дизайн, сценарий защиты, декларация команды
 ```
 Подробнее: [docs/architecture.md](docs/architecture.md), [docs/defense-script.md](docs/defense-script.md),
 [docs/design/pulse-style.md](docs/design/pulse-style.md).
+
+## Декларация
+
+[Декларация команды Cyber Grind к защите](docs/declaration.pdf) — копия PDF из пакета, переданного жюри. Условия доступа к GitHub в PDF указаны на момент сдачи.
 
 ## Данные, доступ и интеграция
 - На стенде защиты используются вымышленные профили. Профили создаются при `OTKLIK_SEED_SAMPLE_DATA=true`.
