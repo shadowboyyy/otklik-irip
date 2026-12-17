@@ -18,10 +18,10 @@ docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revis
 
 ```bash
 git fetch origin
-revision=$(git rev-parse origin/feature/lecture-followup)
+revision=$(git rev-parse origin/main)
 git archive "$revision" | docker build --build-arg "GIT_COMMIT=$revision" --tag "otklik:$revision" -
 ```
 
-Для защиты используйте SHA из согласованной заявки. При обновлении ветки допускается собрать конкретный коммит, указав его вместо `origin/feature/lecture-followup`.
+Для защиты используйте SHA из согласованной заявки. При обновлении ветки допускается собрать конкретный коммит, указав его вместо `origin/main`.
 
 Render использовали для прежней выкладки. Сценарий защиты проверен по текущему адресу VPS.
