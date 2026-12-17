@@ -57,12 +57,11 @@ docker compose up --build
 ```
 Откройте http://localhost:8080. Документация API: http://localhost:8080/api/docs.
 
-### Бесплатный хостинг Render
-Постоянная ссылка для друзей и жюри: [docs/deploy-render.md](docs/deploy-render.md).
+### Стенд защиты на VPS
 
-### Хостинг Amvera (одна ссылка для всех)
-Корневой `Dockerfile` собирает интерфейс и сервер в один контейнер, `amvera.yml` описывает запуск.
-Пошагово: [docs/deploy-amvera.md](docs/deploy-amvera.md).
+[Открыть «Отклик»](https://otclik-irip.rest/). Стенд размещён на VPS Time-Host в Москве. Caddy обслуживает HTTPS, приложение работает в Docker, данные вымышленных профилей сохраняются в SQLite. [Сведения о сборке и проверка версии](docs/deploy-vps.md).
+
+Render использовали для предыдущей выкладки. Инструкции по [Render](docs/deploy-render.md) и [Amvera](docs/deploy-amvera.md) сохранены для запуска на этих площадках.
 
 ### Для разработки
 Нужны [uv](https://docs.astral.sh/uv/) и Node.js 24.
