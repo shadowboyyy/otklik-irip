@@ -8,7 +8,7 @@ import type { StudentPush, StudentQuestion, StudentState, VoteOut } from '../api
 import { useLectureSocket } from '../api/useLectureSocket'
 import { AppShell, PageTitle } from '../components/AppShell'
 import { LectureInfo } from '../components/LectureInfo'
-import { lastLectureStore, studentNav } from '../components/navs'
+import { pulseNav } from '../components/navs'
 import { countLabel, formatTime } from '../lib/format'
 import { useCountdown } from '../lib/useCountdown'
 import './StudentLecturePage.css'
@@ -33,7 +33,6 @@ export function StudentLecturePage() {
   const [questionLeft, startQuestion] = useCountdown()
 
   useEffect(() => {
-    lastLectureStore.set(lectureId)
     api
       .get<StudentState>(`/api/lectures/${lectureId}/state`)
       .then((s) => {
@@ -81,11 +80,11 @@ export function StudentLecturePage() {
     return list
   }, [state, mine, voted, sort, onlyMine])
 
-  if (notJoined) return <Navigate to="/join" replace />
+  if (notJoined) return <Navigate to="/pulse/journal" replace />
   if (error) {
     return (
-      <AppShell crumbs={[{ title: 'Лекция' }]} nav={studentNav}>
-        <Result status="warning" title={error} extra={<Link to="/join">Подключиться к другой лекции</Link>} />
+      <AppShell crumbs={[{ title: 'Лекция' }]} nav={pulseNav}>
+        <Result status="warning" title={error} extra={<Link to="/pulse/journal">Вернуться в журнал</Link>} />
       </AppShell>
     )
   }
@@ -160,7 +159,7 @@ export function StudentLecturePage() {
   const canAsk = live && lecture.questions_enabled && !state.blocked
 
   return (
-    <AppShell crumbs={[{ title: 'Лекции', to: '/' }, { title: lecture.discipline }]} nav={studentNav}>
+    <AppShell crumbs={[{ title: 'Лекции', to: '/' }, { title: lecture.discipline }]} nav={pulseNav}>
       <LectureInfo lecture={lecture} />
 
       {!live && (

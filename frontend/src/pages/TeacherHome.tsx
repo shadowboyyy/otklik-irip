@@ -1,9 +1,13 @@
-import { AutoComplete, App, Button, Card, Empty, Flex, Form, Input, Select, Skeleton, Tag, Typography } from 'antd'
-import { BarChart3, FileText, MonitorPlay, Plus, Radio } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CalendarDays, Search, Copy } from 'lucide-react'
+import { joinUrl } from '../lib/urls'
+import { useAuth } from '../auth/context'
+import { useJournal, rooms, times } from '../pulse/schedule'
+import { App, Button, Card, Empty, Flex, Input, Skeleton, Tag, Typography } from 'antd'
+import { BarChart3, FileText, MonitorPlay, Radio } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
-import type { LectureListItem } from '../api/types'
+import type { LecturePublic } from '../api/types'
 import { useTeacherLectures } from '../api/useTeacherLectures'
 import { AppShell, PageTitle, SectionDivider } from '../components/AppShell'
 import { teacherNav } from '../components/navs'
@@ -13,14 +17,96 @@ import { countLabel, formatDateTime } from '../lib/format'
 /** Главная преподавателя: плитки и список лекций. */
 export function TeacherHome() {
   const { lectures, error } = useTeacherLectures()
+  const { user } = useAuth()
+  const { j, error: journalError } = useJournal(user?.id)
+  const { message } = App.useApp()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [search, setSearch] = useState('')
+  const index = j?.subjects.findIndex((subject) => subject.owner) ?? -1
+  const pair = j?.subjects[index]
+  const discussion = j?.discussions.find((d) => d.slot === j.today + '-' + (index + 1))
+  const history = lectures?.filter((l) => l.id !== discussion?.lecture_id)
+  const filtered = history?.filter((l) =>
+    [l.title, l.discipline, ...l.groups].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  async function openPair() {
+    setBusy(true)
+    try {
+      const lecture = discussion
+        ? { id: discussion.lecture_id, status: discussion.status }
+        : await api.post<LecturePublic>('/api/pulse/start/' + (index + 1))
+      navigate('/teacher/lectures/' + lecture.id + (lecture.status === 'finished' ? '/report' : ''))
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : 'Не удалось открыть занятие')
+    } finally {
+      setBusy(false)
+    }
+  }
   const live = lectures?.find((l) => l.status === 'live')
 
   return (
     <AppShell crumbs={[{ title: 'Мои лекции' }]} nav={teacherNav}>
-      <PageTitle>Сервисы</PageTitle>
+      <PageTitle>Кабинет преподавателя</PageTitle>
+      {pair && j && (
+        <Card size="small">
+          <Flex vertical gap={12}>
+            <Flex gap={8} align="center" wrap>
+              <CalendarDays size={17} color="#4096ff" />
+              <Typography.Text strong>Сегодня · Пульс</Typography.Text>
+              {discussion && (discussion.status === 'live' ? <Tag color="success">Идёт</Tag> : <Tag>Завершена</Tag>)}
+            </Flex>
+            <Flex vertical gap={4}>
+              <Typography.Title level={5} style={{ margin: 0 }}>
+                {pair.title}
+              </Typography.Title>
+              <Typography.Text type="secondary">
+                {times[index]} · {rooms[index]} · {countLabel(j.groups.length, 'группа', 'группы', 'групп')}
+              </Typography.Text>
+              {discussion && (
+                <Typography.Text>
+                  {countLabel(discussion.total, 'вопрос', 'вопроса', 'вопросов')} ·{' '}
+                  {discussion.total - discussion.answered} без ответа
+                </Typography.Text>
+              )}
+            </Flex>
+            <Flex gap={8} wrap>
+              <Button style={{ flex: 1 }} size="large" type="primary" loading={busy} onClick={openPair}>
+                {!discussion ? 'Начать Отклик' : discussion.status === 'live' ? 'Открыть панель' : 'Отчёт и ответы'}
+              </Button>
+              {discussion?.status === 'live' && (
+                <Button
+                  size="large"
+                  href={'/teacher/lectures/' + discussion.lecture_id + '/report'}
+                  icon={<FileText size={17} />}
+                >
+                  Отчёт
+                </Button>
+              )}
+            </Flex>
+          </Flex>
+        </Card>
+      )}
+      <SectionDivider>Сервисы</SectionDivider>
       <TileGrid>
-        <ServiceTile title="Начать лекцию" icon={Plus} color="purple" to="/teacher/new" />
-        {live && <ServiceTile title="Идёт сейчас" icon={Radio} color="orange" to={`/teacher/lectures/${live.id}`} />}
+        {live && live.id === discussion?.lecture_id ? (
+          <ServiceTile
+            title="Скопировать ссылку"
+            icon={Copy}
+            color="blue"
+            onClick={async () => {
+              const url = joinUrl(live.code)
+              try {
+                await navigator.clipboard.writeText(url)
+                message.success('Ссылка на лекцию скопирована')
+              } catch {
+                message.info(url)
+              }
+            }}
+          />
+        ) : (
+          live && <ServiceTile title="Идёт сейчас" icon={Radio} color="orange" to={`/teacher/lectures/${live.id}`} />
+        )}
         {live && (
           <ServiceTile
             title="Экран проектора"
@@ -32,20 +118,25 @@ export function TeacherHome() {
         <ServiceTile title="Сравнение лекций" icon={BarChart3} color="lime" to="/teacher/courses" />
       </TileGrid>
 
-      <SectionDivider>Мои лекции</SectionDivider>
+      {history?.length !== 0 && <SectionDivider>{pair ? 'Другие лекции' : 'История лекций'}</SectionDivider>}
+      {history && history.length > 3 && (
+        <Input
+          allowClear
+          prefix={<Search size={16} />}
+          placeholder="Название, дисциплина или группа"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      )}
+      {history && history.length > 0 && filtered?.length === 0 && (
+        <Empty description="Лекции не найдены" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+      )}
       {error && <Typography.Text type="danger">{error}</Typography.Text>}
       {!lectures && !error && <Skeleton active />}
-      {lectures?.length === 0 && (
-        <Card>
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Лекций пока нет">
-            <Link to="/teacher/new">
-              <Button type="primary">Начать первую лекцию</Button>
-            </Link>
-          </Empty>
-        </Card>
-      )}
+      {journalError && <Typography.Text type="danger">{journalError}</Typography.Text>}
+      {j && !pair && lectures?.length === 0 && <Empty description="На сегодня нет занятий" />}
       <Flex vertical gap={8}>
-        {lectures?.map((lecture) => (
+        {filtered?.map((lecture) => (
           <Card key={lecture.id} size="small">
             <Flex justify="space-between" align="center" gap={12} wrap>
               <Flex vertical gap={4} style={{ minWidth: 0, flex: 1 }}>
@@ -54,7 +145,8 @@ export function TeacherHome() {
                   {lecture.status === 'live' ? <Tag color="success">идёт</Tag> : <Tag>завершена</Tag>}
                 </Flex>
                 <Typography.Text type="secondary">
-                  {lecture.discipline} · {formatDateTime(lecture.started_at)}
+                  {lecture.discipline !== lecture.title && lecture.discipline + ' · '}
+                  {formatDateTime(lecture.started_at)}
                 </Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {countLabel(lecture.signals_total, 'отметка', 'отметки', 'отметок')} «Непонятно» ·{' '}
@@ -75,70 +167,6 @@ export function TeacherHome() {
           </Card>
         ))}
       </Flex>
-    </AppShell>
-  )
-}
-
-interface NewLectureForm {
-  title: string
-  discipline: string
-  groups: string[]
-}
-
-/** Новая лекция: создаётся и сразу запускается. */
-export function NewLecturePage() {
-  const navigate = useNavigate()
-  const { message } = App.useApp()
-  const { lectures } = useTeacherLectures()
-  const [busy, setBusy] = useState(false)
-  const disciplines = useMemo(
-    () => Array.from(new Set((lectures ?? []).map((l) => l.discipline))).map((value) => ({ value })),
-    [lectures],
-  )
-  const knownGroups = useMemo(
-    () => Array.from(new Set((lectures ?? []).flatMap((l) => l.groups))).map((value) => ({ value, label: value })),
-    [lectures],
-  )
-
-  const submit = async (values: NewLectureForm) => {
-    setBusy(true)
-    try {
-      const lecture = await api.post<LectureListItem>('/api/teacher/lectures', values)
-      navigate(`/teacher/lectures/${lecture.id}`, { replace: true })
-    } catch (e) {
-      message.error(e instanceof ApiError ? e.message : 'Не удалось создать лекцию')
-      setBusy(false)
-    }
-  }
-
-  return (
-    <AppShell crumbs={[{ title: 'Мои лекции', to: '/teacher' }, { title: 'Новая лекция' }]} nav={teacherNav}>
-      <PageTitle>Новая лекция</PageTitle>
-      <Card>
-        <Form<NewLectureForm> layout="vertical" requiredMark={false} onFinish={submit} initialValues={{ groups: [] }}>
-          <Form.Item name="discipline" label="Дисциплина" rules={[{ required: true, message: 'Укажите дисциплину' }]}>
-            <AutoComplete options={disciplines} placeholder="Теория электрических цепей" maxLength={200} />
-          </Form.Item>
-          <Form.Item name="title" label="Тема лекции" rules={[{ required: true, message: 'Укажите тему' }]}>
-            <Input placeholder="Лекция 5. Частотные фильтры" maxLength={200} />
-          </Form.Item>
-          <Form.Item name="groups" label="Группы" extra="Можно ввести свои: напишите и нажмите Enter">
-            <Select
-              mode="tags"
-              options={knownGroups}
-              placeholder="ГР-01-25"
-              maxCount={12}
-              tokenSeparators={[' ', ';']}
-            />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={busy}>
-            Начать лекцию
-          </Button>
-        </Form>
-      </Card>
-      <Typography.Text type="secondary">
-        После запуска появится QR-код. Выведите его на проектор, и студенты подключатся с телефонов.
-      </Typography.Text>
     </AppShell>
   )
 }
