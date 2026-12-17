@@ -68,17 +68,37 @@ class LectureSettingsIn(BaseModel):
     show_top_on_screen: bool | None = None
 
 
+class AnswerIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=3000)
+    faq_title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class HelpfulIn(BaseModel):
+    helpful: bool
+
+
+class FaqItem(BaseModel):
+    title: str
+    answer: str
+
+
 class QuestionOut(BaseModel):
     """Вопрос без автора. Так его видят все, включая преподавателя."""
 
     id: int
     text: str
     votes: int
+    answer: str | None = None
+    faq_title: str | None = None
+    helpful_count: int = 0
     status: str
     created_at: datetime
 
 
 class StudentQuestionOut(QuestionOut):
+    helpful: bool = False
     mine: bool
     voted: bool
 
@@ -182,6 +202,7 @@ class LectureReport(BaseModel):
     peaks: list[PeakOut]
     topics: list[TopicReport]
     unanswered: list[QuestionOut]
+    answered_by_end: int
     answered: list[QuestionOut]
     hidden_count: int
     disclosures: int

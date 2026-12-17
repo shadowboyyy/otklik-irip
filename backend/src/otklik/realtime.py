@@ -24,7 +24,7 @@ from sqlalchemy import update
 from starlette.websockets import WebSocketState
 
 from otklik import services
-from otklik.models import Lecture, Role
+from otklik.models import Lecture, LectureStatus, Role
 
 if TYPE_CHECKING:
     from otklik.config import Settings
@@ -168,7 +168,7 @@ class Hub:
         async with self.db.sessions() as session:
             await session.execute(
                 update(Lecture)
-                .where(Lecture.id == lecture_id, Lecture.peak_online < online)
+                .where(Lecture.id == lecture_id, Lecture.status == LectureStatus.LIVE, Lecture.peak_online < online)
                 .values(peak_online=online),
             )
             await session.commit()

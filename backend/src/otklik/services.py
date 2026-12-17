@@ -19,15 +19,18 @@ from otklik.db import utcnow
 from otklik.models import (
     Block,
     Disclosure,
+    Helpful,
     Lecture,
     LectureStatus,
     Participant,
+    PulseSlot,
     Question,
     QuestionStatus,
     Signal,
     Topic,
     User,
     Vote,
+    WrittenAnswer,
 )
 from otklik.moderation import check_text
 
@@ -88,7 +91,9 @@ async def _new_code(session: AsyncSession) -> str:
             return code
 
 
-async def create_lecture(session: AsyncSession, teacher: User, data: schemas.LectureCreate) -> Lecture:
+async def create_lecture(
+    session: AsyncSession, teacher: User, data: schemas.LectureCreate, *, pulse_slot: str | None = None
+) -> Lecture:
     """Создаёт и сразу запускает лекцию."""
     groups = [g.strip()[:32] for g in data.groups if g.strip() and "," not in g]
     lecture = Lecture(
@@ -100,6 +105,9 @@ async def create_lecture(session: AsyncSession, teacher: User, data: schemas.Lec
         teacher=teacher,
     )
     session.add(lecture)
+    if pulse_slot:
+        await session.flush()
+        session.add(PulseSlot(slot=pulse_slot, lecture_id=lecture.id))
     await session.commit()
     return lecture
 
@@ -344,15 +352,27 @@ async def _vote_counts(session: AsyncSession, question_ids: list[int]) -> dict[i
 
 async def visible_questions(session: AsyncSession, lecture_id: int) -> list[schemas.QuestionOut]:
     """Видимые вопросы: сначала по голосам, при равенстве — кто раньше спросил."""
-    questions = list(
-        await session.scalars(
-            select(Question).where(Question.lecture_id == lecture_id, Question.status != QuestionStatus.HIDDEN),
-        ),
-    )
-    votes = await _vote_counts(session, [q.id for q in questions])
+    helpful = select(func.count()).select_from(Helpful).where(Helpful.question_id == Question.id).scalar_subquery()
+    rows = (
+        await session.execute(
+            select(Question, WrittenAnswer, helpful)
+            .outerjoin(WrittenAnswer, WrittenAnswer.question_id == Question.id)
+            .where(Question.lecture_id == lecture_id, Question.status != QuestionStatus.HIDDEN)
+        )
+    ).all()
+    votes = await _vote_counts(session, [q.id for q, _, _ in rows])
     result = [
-        schemas.QuestionOut(id=q.id, text=q.text, votes=votes.get(q.id, 0), status=q.status, created_at=q.created_at)
-        for q in questions
+        schemas.QuestionOut(
+            id=q.id,
+            text=q.text,
+            votes=votes.get(q.id, 0),
+            status=q.status,
+            created_at=q.created_at,
+            answer=answer.text if answer else None,
+            faq_title=answer.faq_title if answer else None,
+            helpful_count=count,
+        )
+        for q, answer, count in rows
     ]
     result.sort(key=lambda q: (-q.votes, q.created_at, q.id))
     return result
@@ -550,10 +570,22 @@ async def student_state(
                 select(Vote.question_id).where(Vote.question_id.in_(ids), Vote.user_id == student.id)
             ),
         )
+    helpful = (
+        set(
+            await session.scalars(
+                select(Helpful.question_id).where(Helpful.user_id == student.id, Helpful.question_id.in_(ids))
+            )
+        )
+        if ids
+        else set()
+    )
     return schemas.StudentState(
         lecture=lecture_public(lecture),
         questions=[
-            schemas.StudentQuestionOut(**q.model_dump(), mine=q.id in mine, voted=q.id in voted) for q in questions
+            schemas.StudentQuestionOut(
+                **q.model_dump(), mine=q.id in mine, voted=q.id in voted, helpful=q.id in helpful
+            )
+            for q in questions
         ],
         blocked=await _is_blocked(session, lecture.id, student.id),
         signal_cooldown_s=settings.signal_cooldown_s,
@@ -639,6 +671,9 @@ async def build_report(session: AsyncSession, lecture: Lecture) -> schemas.Lectu
         ],
         topics=topic_rows,
         unanswered=[q for q in visible if q.status == QuestionStatus.OPEN],
+        answered_by_end=sum(
+            1 for q in questions if q.status == QuestionStatus.ANSWERED and q.answered_at and q.answered_at <= end
+        ),
         answered=[q for q in visible if q.status == QuestionStatus.ANSWERED],
         hidden_count=sum(1 for q in questions if q.status == QuestionStatus.HIDDEN),
         disclosures=int(
@@ -689,3 +724,50 @@ async def course_overview(session: AsyncSession, teacher: User, discipline: str)
 def most_common_disciplines(lectures: list[schemas.LectureListItem]) -> list[str]:
     """Дисциплины преподавателя, частые сначала."""
     return [d for d, _ in Counter(lec.discipline for lec in lectures).most_common()]
+
+
+async def write_answer(session: AsyncSession, teacher: User, question_id: int, data: schemas.AnswerIn) -> None:
+    question, lecture = await teacher_question(session, teacher, question_id)
+    if lecture.status != LectureStatus.FINISHED or question.status == QuestionStatus.HIDDEN:
+        raise ServiceError(409, "Письменный ответ доступен для видимых вопросов после лекции")
+    await session.merge(WrittenAnswer(question_id=question_id, text=data.text, faq_title=data.faq_title))
+    if question.status == QuestionStatus.OPEN:
+        question.status = QuestionStatus.ANSWERED
+        question.answered_at = utcnow()
+    await session.commit()
+
+
+async def set_helpful(session: AsyncSession, student: User, question_id: int, helpful: bool) -> int:
+    question, lecture = await _question_in_lecture(session, question_id)
+    await ensure_participant(session, lecture.id, student.id)
+    if question.status != QuestionStatus.ANSWERED:
+        raise ServiceError(409, "Оценить можно только разобранный вопрос")
+    mark = await session.get(Helpful, (question_id, student.id))
+    if helpful and mark is None:
+        session.add(Helpful(question_id=question_id, user_id=student.id))
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+    elif not helpful and mark:
+        await session.delete(mark)
+        await session.commit()
+    return int(
+        await session.scalar(select(func.count()).select_from(Helpful).where(Helpful.question_id == question_id)) or 0
+    )
+
+
+async def course_faq(session: AsyncSession, lecture: Lecture) -> list[schemas.FaqItem]:
+    rows = await session.execute(
+        select(WrittenAnswer.faq_title, WrittenAnswer.text)
+        .join(Question, Question.id == WrittenAnswer.question_id)
+        .join(Lecture, Lecture.id == Question.lecture_id)
+        .where(
+            Lecture.teacher_id == lecture.teacher_id,
+            Lecture.discipline == lecture.discipline,
+            Question.status == QuestionStatus.ANSWERED,
+            WrittenAnswer.faq_title.is_not(None),
+        )
+        .order_by(Question.answered_at.desc(), Question.id.desc())
+    )
+    return [schemas.FaqItem(title=title, answer=text) for title, text in rows if title]

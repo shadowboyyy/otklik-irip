@@ -156,3 +156,26 @@ class Disclosure(Base):
     teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     question_text: Mapped[str] = mapped_column(String(400))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class WrittenAnswer(Base):
+    __tablename__ = "written_answers"
+
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), primary_key=True)
+    text: Mapped[str] = mapped_column(String(3000))
+    faq_title: Mapped[str | None] = mapped_column(String(200), default=None)
+
+
+class Helpful(Base):
+    __tablename__ = "helpful_marks"
+
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class PulseSlot(Base):
+    """Связь конкретной пары с одним обсуждением для всего потока."""
+
+    __tablename__ = "pulse_slots"
+    slot: Mapped[str] = mapped_column(String(16), primary_key=True)
+    lecture_id: Mapped[int] = mapped_column(ForeignKey("lectures.id"), unique=True)
